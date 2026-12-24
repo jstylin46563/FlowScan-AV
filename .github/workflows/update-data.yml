@@ -1,0 +1,30 @@
+name: Update FlowScan data
+
+on:
+  schedule:
+    - cron: "30 21 * * 1-5"   # weekdays 21:30 UTC, after the US market close
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance
+      - name: Build data
+        run: python fetch_data.py
+        env:
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}   # optional; Yahoo Finance is used if this is empty
+      - name: Commit data.json and history.json if changed
+        run: |
+          git config user.name "flowscan-bot"
+          git config user.email "flowscan-bot@users.noreply.github.com"
+          git add data.json history.json
+          git diff --staged --quiet || (git commit -m "Update data $(date -u +%F)" && git push)
